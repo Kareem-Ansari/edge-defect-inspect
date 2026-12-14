@@ -1,0 +1,7 @@
+.venv/
+data/
+runs/
+*.pt
+models/best_pre.onnx
+__pycache__/
+.DS_Store
