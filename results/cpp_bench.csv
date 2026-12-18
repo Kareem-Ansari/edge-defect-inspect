@@ -1,0 +1,5 @@
+device,model,threads,infer_median_ms,infer_spread_ms,e2e_median_ms,e2e_spread_ms,fps,size_MB
+MacBook M4,models/best_fp32.onnx,1,5.43,0.03,5.46,0.05,183.2,10.5
+MacBook M4,models/best_fp32.onnx,4,4.27,0.11,4.10,0.06,243.6,10.5
+MacBook M4,models/best_int8.onnx,1,7.33,0.05,7.42,0.05,134.8,3.1
+MacBook M4,models/best_int8.onnx,4,3.58,0.02,3.71,0.01,269.4,3.1

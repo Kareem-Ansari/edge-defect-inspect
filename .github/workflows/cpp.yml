@@ -1,0 +1,19 @@
+name: cpp
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenCV
+        run: sudo apt-get update && sudo apt-get install -y libopencv-dev
+      - name: Build and run unit tests
+        run: bash scripts/build_cpp.sh
+      - name: Compare C++ output with the Python reference
+        run: |
+          python3 -m pip install onnxruntime==1.29.0 opencv-python-headless numpy
+          python3 scripts/compare_cpp_python.py

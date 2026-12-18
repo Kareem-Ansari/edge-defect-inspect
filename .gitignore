@@ -5,3 +5,5 @@ runs/
 models/best_pre.onnx
 __pycache__/
 .DS_Store
+cpp/build/
+cpp/third_party/
