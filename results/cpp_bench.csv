@@ -3,3 +3,7 @@ MacBook M4,models/best_fp32.onnx,1,5.43,0.03,5.46,0.05,183.2,10.5
 MacBook M4,models/best_fp32.onnx,4,4.27,0.11,4.10,0.06,243.6,10.5
 MacBook M4,models/best_int8.onnx,1,7.33,0.05,7.42,0.05,134.8,3.1
 MacBook M4,models/best_int8.onnx,4,3.58,0.02,3.71,0.01,269.4,3.1
+Raspberry Pi 5,models/best_fp32.onnx,1,77.07,0.02,78.39,0.22,12.8,10.5
+Raspberry Pi 5,models/best_fp32.onnx,4,33.92,0.04,35.52,0.27,28.2,10.5
+Raspberry Pi 5,models/best_int8.onnx,1,28.71,0.01,29.98,0.05,33.4,3.1
+Raspberry Pi 5,models/best_int8.onnx,4,15.06,0.14,16.47,0.02,60.7,3.1

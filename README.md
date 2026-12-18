@@ -1,6 +1,6 @@
-# Steel surface defect detection: PyTorch to INT8 ONNX
+# Steel surface defect detection: PyTorch to INT8 ONNX to C++ on a Raspberry Pi 5
 
-YOLO11n trained on NEU-DET (six steel surface defect classes), quantized to INT8 with ONNX Runtime, and running as a live demo in the browser.
+YOLO11n trained on NEU-DET (six steel surface defect classes), quantized to INT8 with ONNX Runtime, running as a live demo in the browser and as a C++17 program on a Raspberry Pi 5.
 
 **Live demo:** https://huggingface.co/spaces/kareem-ansari/steel-defect-detector
 
@@ -19,6 +19,33 @@ Latency: 5 warm-up runs, 30 timed runs, 3 repeats, batch 1, 320 x 320 input; the
 
 ![Training curves](results/training_curves.png)
 
+## C++ app and Raspberry Pi 5 benchmark
+
+`cpp/` holds the same detector as a C++17 program: ONNX Runtime runs the model, OpenCV reads and resizes the image, and the box decoding and non-maximum suppression are written by hand. Build and run steps are in [`cpp/README.md`](cpp/README.md).
+
+**It gives the same answers as Python.** On all 270 test images, the C++ program and a Python reference (which uses OpenCV's own NMS) agree on every detection: 572 for FP32 and 564 for INT8, with scores equal to six decimal places and the largest box difference 0.0005 px (`scripts/compare_cpp_python.py`).
+
+**Speed, batch 1, 320 x 320 input:**
+
+| Device | Model | Threads | Inference (ms) | End to end (ms) | Frames per second |
+|---|---|---|---|---|---|
+| Raspberry Pi 5 | FP32 | 1 | 77.07 | 78.39 | 12.8 |
+| Raspberry Pi 5 | INT8 | 1 | 28.71 | 29.98 | 33.4 |
+| Raspberry Pi 5 | FP32 | 4 | 33.92 | 35.52 | 28.2 |
+| Raspberry Pi 5 | INT8 | 4 | 15.06 | 16.47 | 60.7 |
+| MacBook M4 | FP32 | 1 | 5.43 | 5.46 | 183.2 |
+| MacBook M4 | INT8 | 1 | 7.33 | 7.42 | 134.8 |
+| MacBook M4 | FP32 | 4 | 4.27 | 4.10 | 243.6 |
+| MacBook M4 | INT8 | 4 | 3.58 | 3.71 | 269.4 |
+
+"Inference" is the model alone. "End to end" adds resizing the image, decoding the boxes and NMS, starting from an image already in memory. Same protocol as above: 5 warm-up runs, 30 timed runs, 3 repeats, median of the three medians; the spread between repeats was at most 0.27 ms. Numbers are in `results/cpp_bench.csv`.
+
+What the table shows:
+
+- **On the Pi, INT8 pays off.** It is 2.7x faster than FP32 on one thread and 2.2x faster on four, and reaches 60 frames per second end to end.
+- **On the M4, it depends on the thread count.** INT8 is 1.2x faster on four threads but 1.35x slower on one. I have not profiled why. The lesson is to benchmark on the target device and not assume that 8-bit is faster.
+- **INT8 results are not bit-identical across CPUs.** On the patches example, the Pi and the M4 give the same scores but two box edges differ by about 1 px. C++ and Python on the same machine agree exactly, as above.
+
 ## How it works
 
 ```
@@ -29,6 +56,7 @@ NEU-DET (VOC XML)  ->  YOLO labels  ->  YOLO11n in PyTorch  ->  ONNX FP32  ->  O
 - **Training:** YOLO11n at 320 px, 60 epochs, on an Apple M4 (MPS). About 15 minutes.
 - **Quantization:** static INT8 with ONNX Runtime, calibrated on 200 training images (`scripts/quantize_int8.py`).
 - **Evaluation:** scored and timed FP32 against INT8 on the test split (`scripts/eval_onnx.py`).
+- **C++ app:** the same pipeline in C++17 with ONNX Runtime and OpenCV, with unit tests for IoU, NMS and decoding, checked against Python and benchmarked on a Raspberry Pi 5 (`cpp/`).
 - **Demo:** a static page that runs the INT8 model in the visitor's browser with ONNX Runtime Web. I wrote the preprocessing, box decoding and NMS myself in JavaScript (`web/index.html`). `space/app.py` is the same demo in Python (Gradio) for running locally.
 
 ## The bug worth knowing about
@@ -38,7 +66,8 @@ My first INT8 model detected nothing at all. The model's output tensor holds box
 ## Limitations
 
 - **Weak classes:** crazing and rolled-in scale are the hardest classes: 0.39 and 0.57 mAP50 on the validation split, against 0.93 for patches and scratches. Both are faint, low-contrast textures without clear edges. The crazing example in the demo often shows no detection at the default threshold for this reason.
-- **Desktop latency only:** the latency here is from a laptop CPU, where INT8 gains little. The Raspberry Pi 5 benchmark is the next step.
+- **Benchmark conditions:** the Pi was timed on one image in memory, without a camera in the loop, and I did not log its temperature or check for throttling during the runs.
+- **Stretch, not letterbox:** the C++ app and the demos stretch the image to 320 x 320. NEU-DET images are square, so nothing is distorted here, but other image shapes would need letterboxing.
 - **Small test set:** NEU-DET is small (1,800 images, 200 x 200), and these results are from one training run with one seed.
 
 ## Run it yourself
@@ -60,11 +89,13 @@ To open the demo locally: `cd web && python -m http.server 8000`, then visit htt
 
 ## Next
 
-A C++17 ONNX Runtime app on a Raspberry Pi 5 with FP32 and INT8 benchmarks, then TensorRT on a T4.
+TensorRT on a T4, and a live camera loop on the Pi.
 
 ## Environment
 
 Apple M4, macOS, Python 3.12, PyTorch 2.15.0, Ultralytics 8.4.239, ONNX opset 13, ONNX Runtime Web 1.31.1 for the demo.
+
+C++ app: ONNX Runtime 1.29.0 on both machines. Mac: AppleClang 21, OpenCV 5.1. Raspberry Pi 5: 64-bit Raspberry Pi OS (Debian 13), GCC 14.2, OpenCV 4.10.
 
 ## Dataset and license
 
