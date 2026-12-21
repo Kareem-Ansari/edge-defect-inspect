@@ -1,0 +1,12 @@
+{
+  "gpu": "Tesla T4",
+  "driver": "580.178.04",
+  "cuda": "13.0",
+  "tensorrt": "10.16.1.11",
+  "onnxruntime": "1.32.0",
+  "torch": "2.11.0+cu130",
+  "ultralytics": "8.4.251",
+  "python": "3.13.16",
+  "repo_commit": "2725b4a",
+  "split_matches_published": true
+}
