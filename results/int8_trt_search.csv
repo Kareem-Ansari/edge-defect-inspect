@@ -1,7 +1,7 @@
 candidate,val_mAP50,val_mAP50_95,chosen,test_mAP50,test_mAP50_95
 minmax,0.687,0.39,False,,
-minmax_firstconv_float,0.721,0.404,False,,
+minmax_firstconv_float,0.72,0.403,False,,
 percentile_99.99,0.714,0.404,False,,
-percentile_99.99_firstconv_float,0.722,0.408,True,0.745,0.418
-percentile_99.999,0.706,0.399,False,,
+percentile_99.99_firstconv_float,0.721,0.407,True,0.745,0.418
+percentile_99.999,0.704,0.4,False,,
 percentile_99.999_firstconv_float,0.72,0.404,False,,

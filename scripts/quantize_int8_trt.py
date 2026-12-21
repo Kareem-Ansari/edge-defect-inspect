@@ -11,6 +11,8 @@ min/max calibration lost 4 mAP50 points (0.766 to 0.725).
 Only convolutions are quantized. Quantizing every op also put a per-channel
 Q/DQ pair on a scalar constant inside the attention block (model.10), which
 TensorRT's ONNX parser rejects. Convolutions are nearly all of the compute.
+Biases stay in float: ONNX Runtime stores them as 32-bit integers by default,
+and TensorRT only dequantizes 8-bit (and smaller) tensors.
 
 This script tries a small set of settings, all with the same 200 seeded training
 images, per-channel weights and the detection head kept in float:
@@ -101,7 +103,7 @@ for cal_name, (method, cal_options) in calibrations.items():
             op_types_to_quantize=["Conv"],
             nodes_to_exclude=head + ([first_conv] if first_float else []),
             extra_options={"ActivationSymmetric": True, "WeightSymmetric": True,
-                           "CalibTensorRangeSymmetric": True, **cal_options},
+                           "CalibTensorRangeSymmetric": True, "QuantizeBias": False, **cal_options},
         )
         src, dst = onnx.load(SRC), onnx.load(str(out))  # copy class names so Ultralytics can score it
         del dst.metadata_props[:]
@@ -127,9 +129,11 @@ with open("results/int8_trt_search.csv", "w", newline="") as f:
 # TensorRT rejects a per-channel Q/DQ whose axis does not exist on its tensor (the earlier parse error)
 final = onnx.load(OUT)
 rank = {t.name: len(t.dims) for t in final.graph.initializer}
+dtype = {t.name: t.data_type for t in final.graph.initializer}
 bad = [n.name for n in final.graph.node if n.op_type in ("QuantizeLinear", "DequantizeLinear")
        and n.input[0] in rank
-       and any(a.name == "axis" and a.i >= max(rank[n.input[0]], 1) for a in n.attribute)]
+       and (any(a.name == "axis" and a.i >= max(rank[n.input[0]], 1) for a in n.attribute)
+            or (n.op_type == "DequantizeLinear" and dtype[n.input[0]] == onnx.TensorProto.INT32))]
 print(f"\nChosen on validation: {best['candidate']} -> {OUT}; all zero points 0: "
       f"{all((z == 0).all() for z in zero_points)}; Q/DQ nodes TensorRT would reject: {len(bad)}")
 print(f"Test split (270 images): mAP50 {test50:.3f}, mAP50-95 {test5095:.3f} "
