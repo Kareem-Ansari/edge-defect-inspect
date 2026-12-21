@@ -8,9 +8,13 @@ signed 8-bit quantization (zero point 0). A symmetric range wastes half of the 2
 levels on activations that are almost never negative (after SiLU), so plain
 min/max calibration lost 4 mAP50 points (0.766 to 0.725).
 
+Only convolutions are quantized. Quantizing every op also put a per-channel
+Q/DQ pair on a scalar constant inside the attention block (model.10), which
+TensorRT's ONNX parser rejects. Convolutions are nearly all of the compute.
+
 This script tries a small set of settings, all with the same 200 seeded training
 images, per-channel weights and the detection head kept in float:
-  - calibration: min/max, 99.99th and 99.999th percentile, entropy
+  - calibration: min/max, 99.99th and 99.999th percentile
   - optionally the first convolution also kept in float (it sees raw pixels)
 Each candidate is scored on the validation split, the best is kept, and only that
 one is scored on the test split, so the test images play no part in the choice.
@@ -79,7 +83,6 @@ calibrations = {
     "minmax": (CalibrationMethod.MinMax, {}),
     "percentile_99.99": (CalibrationMethod.Percentile, {"CalibPercentile": 99.99}),
     "percentile_99.999": (CalibrationMethod.Percentile, {"CalibPercentile": 99.999}),
-    "entropy": (CalibrationMethod.Entropy, {}),
 }
 TMP.mkdir(parents=True, exist_ok=True)
 fp32_val = score(SRC, "val")
@@ -95,6 +98,7 @@ for cal_name, (method, cal_options) in calibrations.items():
             quant_format=QuantFormat.QDQ, per_channel=True,
             activation_type=QuantType.QInt8, weight_type=QuantType.QInt8,
             calibrate_method=method,
+            op_types_to_quantize=["Conv"],
             nodes_to_exclude=head + ([first_conv] if first_float else []),
             extra_options={"ActivationSymmetric": True, "WeightSymmetric": True,
                            "CalibTensorRangeSymmetric": True, **cal_options},
@@ -120,8 +124,14 @@ with open("results/int8_trt_search.csv", "w", newline="") as f:
     w.writeheader()
     w.writerows(rows)
 
+# TensorRT rejects a per-channel Q/DQ whose axis does not exist on its tensor (the earlier parse error)
+final = onnx.load(OUT)
+rank = {t.name: len(t.dims) for t in final.graph.initializer}
+bad = [n.name for n in final.graph.node if n.op_type in ("QuantizeLinear", "DequantizeLinear")
+       and n.input[0] in rank
+       and any(a.name == "axis" and a.i >= max(rank[n.input[0]], 1) for a in n.attribute)]
 print(f"\nChosen on validation: {best['candidate']} -> {OUT}; all zero points 0: "
-      f"{all((z == 0).all() for z in zero_points)}")
+      f"{all((z == 0).all() for z in zero_points)}; Q/DQ nodes TensorRT would reject: {len(bad)}")
 print(f"Test split (270 images): mAP50 {test50:.3f}, mAP50-95 {test5095:.3f} "
       f"(FP32 0.766 / 0.436, ONNX Runtime INT8 0.753 / 0.425)")
 print("Wrote results/int8_trt_search.csv")
