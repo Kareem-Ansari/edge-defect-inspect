@@ -1,0 +1,9 @@
+candidate,val_mAP50,val_mAP50_95,chosen,test_mAP50,test_mAP50_95
+minmax,0.685,0.389,False,,
+minmax_firstconv_float,0.694,0.396,False,,
+percentile_99.99,0.716,0.403,True,0.74,0.416
+percentile_99.99_firstconv_float,0.716,0.401,False,,
+percentile_99.999,0.704,0.401,False,,
+percentile_99.999_firstconv_float,0.709,0.403,False,,
+entropy,0.685,0.389,False,,
+entropy_firstconv_float,0.694,0.396,False,,
